@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth, getRoleRedirect } from '../context/AuthContext';
 
+// Quick demo login exists only in explicit public-demo builds
+// (VITE_PUBLIC_DEMO=true). In default builds this folds to false and the
+// demo credentials below are dead-code-eliminated from the bundle.
+const PUBLIC_DEMO = import.meta.env.VITE_PUBLIC_DEMO === 'true';
+
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -39,11 +44,11 @@ const Login = () => {
     }
   };
   // Sample accounts for quick demo
-  const sampleAccounts = [
+  const sampleAccounts = PUBLIC_DEMO ? [
     { email: 'alice@example.com', password: 'password123', label: 'User (Alice)' },
     { email: 'bob@example.com', password: 'password123', label: 'Provider (Bob)' },
     { email: 'admin@example.com', password: 'admin123', label: 'Admin' },
-  ];
+  ] : [];
 
   const handleSampleChange = (e) => {
     const idx = e.target.value;
@@ -135,7 +140,8 @@ const Login = () => {
           </div>
         </div>
 
-        {/* Quick Demo Login Widget */}
+        {/* Quick Demo Login Widget (public-demo builds only) */}
+        {PUBLIC_DEMO && (
         <div className="mt-6 gradient-card border border-outline-variant/30 rounded-3xl p-6 shadow-xl backdrop-blur-xl">
           <div className="flex justify-between items-center mb-4">
             <h3 className="text-body-md font-bold text-on-surface flex items-center gap-2">
@@ -190,6 +196,7 @@ const Login = () => {
             </button>
           </div>
         </div>
+        )}
 
         {/* Footer info */}
         <p className="text-center text-on-surface-variant/40 text-label-sm mt-8 px-4">
