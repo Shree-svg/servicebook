@@ -7,8 +7,12 @@ const Service = require('../models/Service');
 const User = require('../models/User');
 const Booking = require('../models/Booking');
 const Review = require('../models/Review');
+const { demoSeedingAllowed } = require('../utils/demoSeed');
 
 async function seed() {
+  // Categories/services/bookings all hang off the demo users, so the whole
+  // seed (including the collection wipe) is gated, not just account creation.
+  if (!demoSeedingAllowed()) return;
   try {
     console.log('Seeding started...');
     
@@ -328,6 +332,9 @@ async function seed() {
 }
 
 if (require.main === module) {
+  if (!demoSeedingAllowed()) {
+    process.exit(0);
+  }
   // If run directly via node command
   mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/servicebook')
     .then(() => seed())
