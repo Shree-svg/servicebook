@@ -2,11 +2,11 @@ const nodemailer = require('nodemailer');
 
 const sendEmail = async (options) => {
   const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.mailtrap.io',
-    port: process.env.SMTP_PORT || 2525,
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT || 587,
     auth: {
-      user: process.env.SMTP_EMAIL || 'test',
-      pass: process.env.SMTP_PASSWORD || 'test'
+      user: process.env.SMTP_EMAIL,
+      pass: process.env.SMTP_PASSWORD
     }
   });
 
