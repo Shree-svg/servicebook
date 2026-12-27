@@ -32,11 +32,31 @@ const getServiceById = async (req, res, next) => {
 // @desc    Create a service
 // @route   POST /api/services
 // @access  Private/Provider
+const SERVICE_FIELDS = ['title', 'description', 'category', 'price', 'images', 'isActive'];
+const pickServiceFields = (body) => {
+  const out = {};
+  for (const field of SERVICE_FIELDS) {
+    if (body && body[field] !== undefined) out[field] = body[field];
+  }
+  return out;
+};
+
 const createService = async (req, res, next) => {
   try {
+    if (!['provider', 'admin'].includes(req.user.role)) {
+      return next(new ApiError(403, 'Only providers can create services'));
+    }
+    // Whitelist fields: never mass-assign req.body (rating/numReviews/
+    // provider must not be client-controlled).
+    const fields = pickServiceFields(req.body);
+    if (typeof fields.price !== 'number' || !Number.isFinite(fields.price) || fields.price < 0) {
+      return next(new ApiError(400, 'A valid non-negative price is required'));
+    }
     const service = new Service({
-      ...req.body,
+      ...fields,
       provider: req.user._id,
+      rating: 0,
+      numReviews: 0,
     });
     const createdService = await service.save();
     res.status(201).json(createdService);
@@ -57,7 +77,12 @@ const updateService = async (req, res, next) => {
         return next(new ApiError(403, 'Not authorized to update this service'));
       }
 
-      Object.assign(service, req.body);
+      const fields = pickServiceFields(req.body);
+      if (fields.price !== undefined &&
+          (typeof fields.price !== 'number' || !Number.isFinite(fields.price) || fields.price < 0)) {
+        return next(new ApiError(400, 'A valid non-negative price is required'));
+      }
+      Object.assign(service, fields);
       const updatedService = await service.save();
       res.json(updatedService);
     } else {

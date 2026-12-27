@@ -6,7 +6,21 @@ const ApiError = require('../utils/ApiError');
 // @access  Private
 const createBooking = async (req, res, next) => {
   try {
-    const { serviceId, date, slot, address, paymentMethod, totalAmount } = req.body;
+    const { serviceId, date, slot, address } = req.body || {};
+
+    if (typeof serviceId !== 'string' || !/^[a-fA-F0-9]{24}$/.test(serviceId)) {
+      return next(new ApiError(400, 'Invalid service'));
+    }
+    const bookingDate = new Date(date);
+    if (Number.isNaN(bookingDate.getTime())) {
+      return next(new ApiError(400, 'Invalid date'));
+    }
+    const addressText = typeof address === 'object' && address !== null
+      ? JSON.stringify(address)
+      : address;
+    if (typeof addressText !== 'string' || !addressText.trim() || addressText.length > 1000) {
+      return next(new ApiError(400, 'Invalid address'));
+    }
     // Fetch service to get provider reference and price validation
     const Service = require('../models/Service');
     const serviceDoc = await Service.findById(serviceId);
@@ -16,14 +30,21 @@ const createBooking = async (req, res, next) => {
     const provider = serviceDoc.provider;
     // Map slot to a time representation (e.g., keep slot string)
     const time = slot;
+    // Price is computed server-side from the service record (mirrors the
+    // client's supplies fee + tax). A client-supplied totalAmount must
+    // never be trusted.
+    const subtotal = serviceDoc.price;
+    const suppliesFee = 25;
+    const totalPrice = Math.round((subtotal + suppliesFee) * 1.0825 * 100) / 100;
+
     const booking = new Booking({
       user: req.user._id,
       service: serviceId,
       provider,
-      date,
-      time,
-      address: typeof address === 'object' ? JSON.stringify(address) : address,
-      totalPrice: totalAmount,
+      date: bookingDate,
+      time: typeof slot === 'string' ? slot.slice(0, 50) : undefined,
+      address: addressText,
+      totalPrice,
     });
 
     const createdBooking = await booking.save();
@@ -74,7 +95,7 @@ const getBookingById = async (req, res, next) => {
 
     if (booking) {
       // Check if user is authorized to view this booking
-      if (booking.user._id.toString() !== req.user._id.toString() && booking.provider._id.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+      if (booking.user?._id?.toString() !== req.user._id.toString() && booking.provider?._id?.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
         return next(new ApiError(403, 'Not authorized to view this booking'));
       }
       res.json(booking);
@@ -98,7 +119,13 @@ const updateBookingStatus = async (req, res, next) => {
         return next(new ApiError(403, 'Not authorized to update this booking'));
       }
 
-      booking.status = req.body.status || booking.status;
+      const { status } = req.body || {};
+      if (status !== undefined) {
+        if (!['pending', 'confirmed', 'completed', 'cancelled'].includes(status)) {
+          return next(new ApiError(400, 'Invalid status'));
+        }
+        booking.status = status;
+      }
       const updatedBooking = await booking.save();
       res.json(updatedBooking);
     } else {

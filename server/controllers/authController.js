@@ -7,19 +7,34 @@ const ApiError = require('../utils/ApiError');
 // @access  Public
 const registerUser = async (req, res, next) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password, role } = req.body || {};
 
-    const userExists = await User.findOne({ email });
+    // Reject non-string input outright: objects here would be passed into
+    // Mongo queries (NoSQL operator injection, e.g. {"$gt": ""}).
+    if (
+      typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80 ||
+      typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+      typeof password !== 'string' || password.length < 8
+    ) {
+      return next(new ApiError(400, 'Invalid name, email, or password (min 8 characters)'));
+    }
+
+    // Public registration may only create customer/provider accounts.
+    // 'admin' from the request body must never be honoured.
+    const safeRole = role === 'provider' ? 'provider' : 'user';
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const userExists = await User.findOne({ email: normalizedEmail });
 
     if (userExists) {
       return next(new ApiError(400, 'User already exists'));
     }
 
     const user = await User.create({
-      name,
-      email,
+      name: name.trim(),
+      email: normalizedEmail,
       password,
-      role
+      role: safeRole
     });
 
     if (user) {
@@ -43,9 +58,13 @@ const registerUser = async (req, res, next) => {
 // @access  Public
 const loginUser = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    const user = await User.findOne({ email }).select('+password');
+    if (typeof email !== 'string' || typeof password !== 'string') {
+      return next(new ApiError(401, 'Invalid email or password'));
+    }
+
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
 
     if (user && (await user.matchPassword(password))) {
       res.json({
