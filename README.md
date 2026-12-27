@@ -137,7 +137,7 @@ CLIENT_URL=http://localhost:5173
 
 ```bash
 npm install
-node seed.js      # Seeds DB with sample users + services
+SEED_DEMO_ACCOUNTS=true node seed.js   # OPTIONAL demo seed: wipes DB, creates known-password demo accounts (throwaway DB only)
 npm run dev       # Starts on port 5001
 ```
 
@@ -156,20 +156,34 @@ npm install
 npm run dev       # Starts on port 5173
 ```
 
-### 4. Test accounts (after seeding)
+### 4. Demo accounts (opt-in only)
 
-| Role | Email | Password |
-|------|-------|----------|
-| Customer | user@servicebook.com | User@123 |
-| Provider | provider@servicebook.com | Provider@123 |
-| Admin | admin@servicebook.com | Admin@123 |
+No demo accounts are created by default, and no credentials are published
+here. Seeding (`seed.js`, `npm run seed`, or `SEED_DB=true` on boot) wipes
+every collection and creates demo accounts (including an admin) with
+passwords known to anyone who can read the seed source, so it only runs
+with explicit opt-in against a throwaway database:
+
+```bash
+cd server
+SEED_DEMO_ACCOUNTS=true node seed.js
+```
+
+`SEED_DB=true` on boot additionally requires `SEED_DEMO_ACCOUNTS=true`,
+and in production (`NODE_ENV=production`) seeding is skipped unless
+`SEED_DEMO_IN_PRODUCTION=true` is also set — only do that for a public,
+throwaway demo with no real data, and remove `SEED_DB` from production
+env. The client's quick demo login only exists in builds made with
+`VITE_PUBLIC_DEMO=true` (default off). For a real deployment, register
+normally (public registration can only create `user`/`provider` accounts)
+and promote an admin directly in the database.
 
 ---
 
 ## 🔐 Security
 
 - Passwords hashed with **bcrypt** (10 salt rounds)
-- Auth via **JWT** (30-day expiry)
+- Auth via **JWT** (7-day expiry by default)
 - **Rate limiting** on all `/api/auth` routes
 - **Helmet** security headers on all responses
 - **CORS** restricted to frontend origin
