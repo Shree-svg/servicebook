@@ -4,8 +4,15 @@ const User = require('./models/User');
 const Category = require('./models/Category');
 const Service = require('./models/Service');
 const connectDB = require('./config/db');
+const { demoSeedingAllowed } = require('./utils/demoSeed');
 
 dotenv.config();
+
+// Services belong to the seeded provider accounts, so without explicit
+// demo opt-in there is nothing sensible to seed — and no wipe either.
+if (!demoSeedingAllowed()) {
+  process.exit(0);
+}
 
 connectDB();
 

@@ -24,22 +24,35 @@ dotenv.config();
 // Connect to database
 connectDB();
 
-// Seed database with sample data if enabled
+// Seed database with sample data only on explicit opt-in. Seeding wipes
+// all collections and recreates known-password demo accounts, so SEED_DB
+// alone is not enough: SEED_DEMO_ACCOUNTS=true is also required, and in
+// production SEED_DEMO_IN_PRODUCTION=true on top of that (see
+// utils/demoSeed.js, which re-checks before any wipe).
 if (process.env.SEED_DB === 'true') {
-  require('./seed/seedData');
+  const { demoSeedingAllowed } = require('./utils/demoSeed');
+  if (demoSeedingAllowed()) {
+    require('./seed/seedData');
+  } else {
+    console.warn('SEED_DB=true ignored: demo seeding not enabled (see above).');
+  }
 }
 
 const app = express();
 
+// Behind Vercel's proxy, so req.ip (rate limiting) is the real client IP.
+app.set('trust proxy', 1);
+
 // Middleware
 app.use(compression());
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
 
 const clientUrl = process.env.CLIENT_URL;
 app.use(cors({
   origin: function (origin, callback) {
     if (!origin) return callback(null, true);
     const allowed = [
+      'http://localhost:4112',
       'http://localhost:5173',
       'http://localhost:5001',
       'https://servicebook-sigma.vercel.app'
@@ -47,7 +60,9 @@ app.use(cors({
     if (clientUrl) {
       allowed.push(clientUrl);
     }
-    const isAllowed = allowed.includes(origin) || origin.endsWith('.vercel.app') || origin.startsWith('http://localhost:');
+    // Exact allowlist only: wildcard suffixes (*.vercel.app, any localhost
+    // port) would let unrelated sites make credentialed requests.
+    const isAllowed = allowed.includes(origin);
     if (isAllowed) {
       callback(null, true);
     } else {
