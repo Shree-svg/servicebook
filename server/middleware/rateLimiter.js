@@ -6,4 +6,11 @@ const apiLimiter = rateLimit({
   message: 'Too many requests from this IP, please try again after 15 minutes',
 });
 
-module.exports = { apiLimiter };
+// Stricter limit for credential endpoints (brute-force / credential stuffing).
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: 'Too many attempts from this IP, please try again after 15 minutes',
+});
+
+module.exports = { apiLimiter, authLimiter };
